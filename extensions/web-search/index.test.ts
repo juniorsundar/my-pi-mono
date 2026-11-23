@@ -45,15 +45,6 @@ vi.mock("typebox", () => {
   return { Type };
 });
 
-// Mock @earendil-works/pi-ai/compat for StringEnum
-vi.mock("@earendil-works/pi-ai/compat", () => ({
-  StringEnum: (values: readonly string[], options?: Record<string, unknown>) => ({
-    type: "string",
-    enum: values,
-    ...(options?.description && { description: options.description }),
-  }),
-}));
-
 import webSearchExtension from "./index.js";
 import { dnsResolver } from "./src/fetch.js";
 

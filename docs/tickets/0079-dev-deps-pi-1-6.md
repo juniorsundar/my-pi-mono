@@ -12,7 +12,7 @@ Raise the `@earendil-works/pi-ai`, `pi-coding-agent` and `pi-tui` dev dependenci
 
 ### Acceptance criteria
 
-- [ ] `package.json` dev and peer dependencies on `^1.6.0`, lockfile updated
-- [ ] `npm run typecheck` passes with no errors at all, the `extensions/fold` ones included
-- [ ] `npm test` passes
-- [ ] Each fix made for the bump is listed in the commit message, with the 1.6 API it moved to
+- [x] `package.json` dev and peer dependencies on `^1.6.0`, lockfile updated
+- [x] `npm run typecheck` passes with no errors at all, the `extensions/fold` ones included
+- [x] `npm test` passes
+- [x] Each fix made for the bump is listed in the commit message, with the 1.6 API it moved to
