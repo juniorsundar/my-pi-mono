@@ -97,8 +97,12 @@ function unwrap(tui: TUI): void {
   if (root) tui.setLayoutRoot(root);
 }
 
-/** `zen.maxWidth` from the first settings file that sets `zen`; anything but a positive whole number is the default. */
-export function readMaxWidth(paths: readonly string[]): number {
+/**
+ * `zen.maxWidth` from the first settings file that sets `zen`; anything but a positive whole number is the
+ * default. A file with a `zen` section decides even without a valid `maxWidth`, so the project's settings
+ * win outright, as `subagents.enabled` does.
+ */
+function readMaxWidth(paths: readonly string[]): number {
   for (const path of paths) {
     let settings: unknown;
     try {
