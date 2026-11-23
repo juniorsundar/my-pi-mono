@@ -383,3 +383,17 @@ _Avoid_: changed-files report, diff summary, file list
 ### Flagged ambiguities
 
 None currently.
+
+## Zen
+
+How pi's interactive screen is laid out, beyond what pi's own settings offer.
+
+### Language
+
+**Reading Column**:
+The centred, width-capped column that holds pi's whole fullscreen layout (transcript, editor, widgets and footer), so a wide terminal does not stretch lines from edge to edge. Its width is the smaller of the terminal width and the configured maximum; spare width is split evenly on both sides. It exists only in pi's fullscreen mode, and when pi's layout cannot be found it is silently left out. Toggled with `/zen`.
+_Avoid_: centred mode, narrow mode, max-width mode
+
+### Flagged ambiguities
+
+None currently.
