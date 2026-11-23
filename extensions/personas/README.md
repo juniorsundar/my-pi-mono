@@ -108,11 +108,14 @@ On a name collision the first valid definition wins in that order: a project per
 
 Definitions are re-read from disk on every `/persona` invocation — listing and switching — never per turn. The authoring loop is edit → re-run `/persona <name>`, with no session restart. The Active persona's definition is snapshotted at switch time, so per-turn prompt application never touches the disk; re-switch to pick up an edit.
 
-## The bundled persona
+## The bundled personas
 
-This package ships one Bundled persona, `contrarian` (Append mode): a senior-engineer skeptic whose default posture is skepticism, who leads with the strongest objection, argues with concrete failure scenarios instead of vague doubt, concedes explicitly when proven wrong, fabricates no objections, and invents no politeness. Its definition lives at `extensions/personas/bundled/contrarian.md`.
+This package ships two Bundled personas, both in Append mode.
 
-Because the Bundled persona has the lowest precedence, a same-named Persona definition in the Project persona directory or the Global persona directory replaces it without touching this package. The shipped `contrarian` is a starter to keep or replace, not hard-coded behavior.
+- `contrarian`: a senior-engineer skeptic whose default posture is skepticism, who leads with the strongest objection, argues with concrete failure scenarios instead of vague doubt, concedes explicitly when proven wrong, fabricates no objections, and invents no politeness. Its definition lives at `extensions/personas/bundled/contrarian.md`.
+- `default`: pi as it is now, as a second voice. It has no prompt of its own and no Session settings, so a Persona session of it has the same built-in prompt, model and tools as the main session, plus the note that it is a separate pi forked from the main conversation. Use `/persona spawn` and pick `default` to ask a side question without interrupting the main session, then `/persona send-to default <message>`. Its definition lives at `extensions/personas/bundled/default.md`. `/persona default` is also the alias that clears the active persona, so it never switches to this persona by name; for the main agent the two are the same, and only the picker and `spawn` reach the persona itself.
+
+Because Bundled personas have the lowest precedence, a same-named Persona definition in the Project persona directory or the Global persona directory replaces one without touching this package. The shipped personas are starters to keep or replace, not hard-coded behavior; a global `default.md` with a body or Session settings turns it into a tuned aside.
 
 ## Testing
 

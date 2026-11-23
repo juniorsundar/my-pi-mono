@@ -335,8 +335,8 @@ Changing the active persona mid-session. Applies only to subsequent turns, persi
 The context-visible record announcing a persona switch, so the model can account for commitments made under a previous persona. Distinct from the extension-internal record of the active persona, which is not context-visible.
 
 **Bundled persona**:
-A persona shipped inside the personas extension package as a starter. Lowest precedence: a same-named project or global persona replaces it.
-_Avoid_: Built-in persona, default persona ("default" means *no* persona active)
+A persona shipped inside the personas extension package as a starter. Lowest precedence: a same-named project or global persona replaces it. The package ships `contrarian` and `default`; `default` has no prompt and no Session settings of its own, so as a Persona session it is pi as it is now, a second voice for a side question.
+_Avoid_: Built-in persona
 
 **Prompt mode**:
 How a persona's body composes with pi's built-in prompt. **Append mode** keeps the built-in prompt and adds the persona body; **Replace mode** discards the built-in prompt and uses the persona body alone (pi's project context and skills are still attached in both modes). Personas default to append; replace requires an explicit confirmation at switch time.
@@ -349,6 +349,7 @@ _Avoid_: Persona subagent, spawned persona, persona agent
 ### Flagged ambiguities
 
 - **Persona vs Agent Type**: An agent type (subagents) is a disposable child role spawned per task and collected for its output; a persona is a profile, applied either as the main agent's Active persona or as a long-lived Persona session the user converses with. Despite the shared `.md`-with-frontmatter shape, they are different concepts with different parsers and directories. A persona is never run as a subagent, and an agent type is never applicable as a persona.
+- **`default` the state vs `default` the Bundled persona**: "default" is the state where no persona is active (pi's built-in prompt), and `/persona default`, `off` and `none` all clear the active persona. The Bundled persona `default` carries that same prompt, so for the main agent switching to it and clearing are the same thing. It matters only for a Persona session, which needs a persona to be named: `/persona spawn` lists `default` like any other, and it is reachable by name only through `spawn`, `send-to` and `kill`, never as `/persona default`, which always clears.
 - **Persona session vs Subagent**: both are spawned `pi` processes, but a subagent is task-scoped, starts from a clean prompt, and is closed once collected; a Persona session starts from a fork of the main conversation, outlives each reply, and ends only when the user kills it (or the main session ends).
 
 ### Example dialogue

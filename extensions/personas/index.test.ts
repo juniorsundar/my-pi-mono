@@ -1330,8 +1330,43 @@ Current working directory: /tmp/test-project`,
 
       expect(ui.select).toHaveBeenCalledWith("Switch persona", [
         expect.stringMatching(/^contrarian — \S/),
+        expect.stringMatching(/^default — \S/),
         "Default — pi's built-in prompt",
       ]);
+    });
+
+    // default is pi as it is now, as a second voice: no prompt of its own, no Session settings.
+    it("ships default, which the picker switches to and which leaves pi's built-in prompt exactly as it is", async () => {
+      const fake = extensionWithShippedBundled();
+
+      const { ctx, ui, setStatus } = createContext();
+      ui.select.mockImplementationOnce(async (_title: string, options: string[]) => options.find((o) => o.startsWith("default — ")));
+      await commandHandler(fake)("", ctx);
+
+      expect(setStatus).toHaveBeenCalledWith("persona", "persona:default");
+      expect(beforeAgentStart(fake)).toEqual({ systemPrompt: BUILT_IN_PROMPT });
+    });
+
+    it("typing /persona default clears the persona rather than switching to the persona of that name", async () => {
+      const fake = extensionWithShippedBundled();
+      await switchTo(fake, "contrarian").promise;
+
+      const { promise, setStatus } = switchTo(fake, "default");
+      await promise;
+
+      expect(setStatus).toHaveBeenLastCalledWith("persona", undefined);
+      expect(beforeAgentStart(fake)).toBeUndefined();
+    });
+
+    it("as a Persona session, default adds only the note that it is a separate pi", async () => {
+      const fake = setup({ projectDir: missingDir(), globalDir: missingDir(), personaSession: "default" });
+
+      const { promise } = sessionStart(fake, []);
+      await promise;
+
+      const { systemPrompt } = beforeAgentStart(fake) as { systemPrompt: string };
+      expect(systemPrompt.startsWith(`${BUILT_IN_PROMPT}\n\nYou are the default Persona session: a separate pi forked`)).toBe(true);
+      expect(systemPrompt).toContain("Reply to each one as default, with your own view.");
     });
 
     it("a project persona definition shadows the bundled one without touching the package", async () => {
@@ -1406,6 +1441,16 @@ Current working directory: /tmp/test-project`,
           "--model", "anthropic/claude-x", "--tools", "read,bash"],
       });
       expect(readFileSync(join(cwd, ".pi", "persona-sessions", ".gitignore"), "utf8")).toBe("*\n");
+    });
+
+    it("spawns the bundled default as a plain fork: no model, tools or other flags of its own", async () => {
+      const { fake, hc, cwd } = sessionSetup({ globalDir: missingDir() });
+      await spawn(fake, cwd, ["default"], { sessionManager: { getEntries: () => [], getSessionFile: () => "/tmp/main.jsonl" } });
+
+      const [start] = starts(hc);
+      expect(start.name).toMatch(/^default-[0-9a-f]{4}$/);
+      expect(start.env).toEqual({ PI_PERMISSION_PROFILE: "yolo", PI_PERSONA_SESSION: "default" });
+      expect(start.piArgs).toEqual(["--fork", "/tmp/main.jsonl", "--session-dir", join(cwd, ".pi", "persona-sessions", start.name), "-a"]);
     });
 
     it("toggles picks: several personas spawn, a pick made twice is unselected", async () => {
