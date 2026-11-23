@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { StringEnum } from "@earendil-works/pi-ai/compat";
+import { StringEnum } from "../schema/string-enum.js";
 import { Type } from "typebox";
 import * as fs from "node:fs";
 import * as path from "node:path";

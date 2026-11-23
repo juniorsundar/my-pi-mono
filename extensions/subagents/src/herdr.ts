@@ -11,7 +11,7 @@
 //   /subagent check [id]   reopen a subagent's session in a pane
 
 import { type ExtensionAPI, getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { StringEnum } from "@earendil-works/pi-ai";
+import { StringEnum } from "../../schema/string-enum.js";
 import { Type } from "typebox";
 import * as fs from "node:fs";
 import * as path from "node:path";
