@@ -72,7 +72,8 @@ for novel in "$@"; do
       line="$(grep -m1 "^- $c — " "$ol")"
       if [ -z "$line" ]; then err "outline.md: no line for $c"; else
         # The outline line starts with the summary title, then ends or continues with " ·" or ":".
-        have="$(head -1 "$s" | sed "s/^# $c — //")"
+        # Tolerate YAML frontmatter: use the first "# " heading, not necessarily line 1.
+        have="$(grep -m1 '^# ' "$s" | sed "s/^# $c — //")"
         rest="${line#- $c — "$have"}"
         { [ "$rest" != "$line" ] && [[ -z "$rest" || "$rest" == " ·"* || "$rest" == ":"* ]]; } || err "summaries/$c.md: title '$have' does not match outline line for $c"
       fi
