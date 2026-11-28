@@ -19,8 +19,8 @@ A novel is too large for one session, so the plan lives **on disk** rather than 
 Pi discovers skills through a project's `.agents/skills/` and through `~/.agents/skills/`, and can install this repo as a package:
 
 ```bash
-pi install ./writer-skills             # local
-pi install git:github.com/<you>/writer-skills@v0.1.0   # from git
+pi install ./writing-skills             # local
+pi install git:github.com/<you>/writing-skills@v0.1.0   # from git
 ```
 
 Claude Code, Codex and other Agent Skills harnesses can consume the directories in `skills/` directly: copy or symlink each one into that harness's skills directory.
@@ -28,7 +28,7 @@ Claude Code, Codex and other Agent Skills harnesses can consume the directories 
 To use the skills while working in a story repo, point that discovery directory at this repo's `skills/`:
 
 ```bash
-ln -s ../../writer-skills/skills .agents/skills
+ln -s ../../writing-skills/skills .agents/skills
 ```
 
 ## The Story repo
