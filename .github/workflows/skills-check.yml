@@ -1,4 +1,4 @@
-name: check
+name: skills-check
 on: [push, pull_request]
 jobs:
   check:
@@ -6,5 +6,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get install -y gawk
-      - run: skills/storymap/scripts/check.sh
-      - run: skills/codex/scripts/voice-stats.sh --selftest
+      - run: skills/writing/storymap/scripts/check.sh
+      - run: skills/writing/codex/scripts/voice-stats.sh --selftest

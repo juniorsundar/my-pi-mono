@@ -2,11 +2,14 @@
   "name": "my-pi-mono",
   "private": true,
   "type": "module",
-  "description": "Local monorepo package for pi coding-agent extensions",
+  "description": "Local monorepo package for pi coding-agent extensions and skills",
   "license": "MIT",
   "pi": {
     "extensions": [
       "./extensions"
+    ],
+    "skills": [
+      "./skills"
     ]
   },
   "scripts": {

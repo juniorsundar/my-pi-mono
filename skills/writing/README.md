@@ -16,19 +16,18 @@ A novel is too large for one session, so the plan lives **on disk** rather than 
 
 ## Install
 
-Pi discovers skills through a project's `.agents/skills/` and through `~/.agents/skills/`, and can install this repo as a package:
+These skills ship in the `my-pi-mono` pi package:
 
 ```bash
-pi install ./writing-skills             # local
-pi install git:github.com/<you>/writing-skills@v0.1.0   # from git
+pi install git:github.com/juniorsundar/my-pi-mono
 ```
 
-Claude Code, Codex and other Agent Skills harnesses can consume the directories in `skills/` directly: copy or symlink each one into that harness's skills directory.
+Claude Code, Codex and other Agent Skills harnesses can consume the skill folders here directly: copy or symlink each one into that harness's skills directory.
 
-To use the skills while working in a story repo, point that discovery directory at this repo's `skills/`:
+To use the skills while working in a story repo, point that discovery directory at this folder:
 
 ```bash
-ln -s ../../writing-skills/skills .agents/skills
+ln -s <path-to>/my-pi-mono/skills/writing .agents/skills
 ```
 
 ## The Story repo
@@ -50,12 +49,12 @@ Links between entries are Obsidian wikilinks, so a story repo can be opened as a
 
 ## The check script
 
-`skills/storymap/scripts/check.sh` lints a novel repo: the Thread ledger (unique IDs, kinds, one status per Thread, `paid:` lines match status), summaries (one per manuscript chapter once charted, only known Thread IDs, titles matching the outline), and the map (ticket `Type`/`Status` values, that every `Blocked by` id exists, the `Affects:` syntax, that resolved tickets carry an `Answer`, Decisions-so-far lines stay short; skipped mid-Adopt). It also checks the skills' own frontmatter and links. It travels inside the `storymap` skill so it survives installation.
+`storymap/scripts/check.sh` lints a novel repo: the Thread ledger (unique IDs, kinds, one status per Thread, `paid:` lines match status), summaries (one per manuscript chapter once charted, only known Thread IDs, titles matching the outline), and the map (ticket `Type`/`Status` values, that every `Blocked by` id exists, the `Affects:` syntax, that resolved tickets carry an `Answer`, Decisions-so-far lines stay short; skipped mid-Adopt). It also checks the skills' own frontmatter and links. It travels inside the `storymap` skill so it survives installation.
 
 ```bash
-skills/storymap/scripts/check.sh <novel-dir>              # lint
-skills/storymap/scripts/check.sh --frontier <novel-dir>   # list takeable tickets
-skills/codex/scripts/voice-stats.sh --selftest            # voice measurement self-test
+storymap/scripts/check.sh <novel-dir>              # lint
+storymap/scripts/check.sh --frontier <novel-dir>   # list takeable tickets
+codex/scripts/voice-stats.sh --selftest            # voice measurement self-test
 ```
 
-CI (`.github/workflows/check.yml`) runs the skills lint and the voice self-test on every push.
+CI (`.github/workflows/skills-check.yml` at the `my-pi-mono` root) runs the skills lint and the voice self-test on every push.

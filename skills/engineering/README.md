@@ -20,21 +20,17 @@ Agent skills for software projects that keep durable knowledge out of the repo. 
 | `code-review` | model-invoked | Reviews a diff for standards, spec compliance, and test distillation. |
 | `guide` | model-invoked | Walks a developer through implementing a ticket themselves. |
 
-All skills read the shared rules in [`skills/setup-dev-log/dev-log-contract.md`](skills/setup-dev-log/dev-log-contract.md): configuration, note identity and links, the tracker, and reference maintenance.
+All skills read the shared rules in [`setup-dev-log/dev-log-contract.md`](setup-dev-log/dev-log-contract.md): configuration, note identity and links, the tracker, and reference maintenance.
 
 ## Install
 
-```bash
-pi install git:github.com/juniorsundar/engineering-skills
-```
-
-Or from a local clone:
+These skills ship in the `my-pi-mono` pi package:
 
 ```bash
-pi install ./engineering-skills
+pi install git:github.com/juniorsundar/my-pi-mono
 ```
 
-Other Agent Skills harnesses can use the folders in `skills/` directly: copy or symlink each one into that harness's skills directory.
+Other Agent Skills harnesses can use the skill folders here directly: copy or symlink each one into that harness's skills directory.
 
 ## Set up a project
 
@@ -79,7 +75,7 @@ The optional dashboard, `<project> dev-log.base`, has four views: maps, open dec
 
 ## Testing
 
-[`TESTING.md`](TESTING.md) describes how the skills were tested and lists what is still untested. [`.scratch/dev-log-setup/`](.scratch/dev-log-setup/) holds the design decisions behind the dev-log.
+[`TESTING.md`](TESTING.md) describes how the skills were tested and lists what is still untested.
 
 ## Licence
 

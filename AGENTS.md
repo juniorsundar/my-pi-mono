@@ -1,6 +1,6 @@
 # my-pi-mono
 
-Local monorepo package for pi coding-agent extensions.
+Local monorepo package for pi coding-agent extensions (`extensions/`) and skills (`skills/engineering/`, `skills/writing/`).
 
 ## Agent skills
 
