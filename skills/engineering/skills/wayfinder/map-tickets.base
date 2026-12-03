@@ -1,0 +1,33 @@
+formulas:
+  open_blockers: 'list(note["blocked-by"]).filter(!value.asFile() || !(value.asFile().properties.tags.contains("wayfinder/research/closed") || value.asFile().properties.tags.contains("wayfinder/prototype/closed") || value.asFile().properties.tags.contains("wayfinder/grilling/closed") || value.asFile().properties.tags.contains("wayfinder/task/closed") || value.asFile().properties.tags.contains("ticket/closed")))'
+properties:
+  formula.open_blockers:
+    displayName: Open blockers
+views:
+  - type: table
+    name: Open decisions
+    filters:
+      and:
+        - note.map.asFile() == this.file
+        - or:
+            - note.tags.contains("wayfinder/research/open")
+            - note.tags.contains("wayfinder/prototype/open")
+            - note.tags.contains("wayfinder/grilling/open")
+            - note.tags.contains("wayfinder/task/open")
+    order:
+      - file.name
+      - note.order
+      - formula.open_blockers
+    sort:
+      - property: note.order
+        direction: ASC
+  - type: table
+    name: Open tickets
+    filters:
+      and:
+        - note.tags.contains("ticket/open")
+        - note.spec.asFile().properties.for.asFile() == this.file
+    order:
+      - file.name
+      - note.spec
+      - formula.open_blockers

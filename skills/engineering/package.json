@@ -1,0 +1,22 @@
+{
+  "name": "engineering-skills",
+  "version": "0.1.0",
+  "description": "Engineering workflow skills that keep a project's durable knowledge (glossary, ADRs, research, maps, specs and tickets) in an external Obsidian dev-log instead of the repo.",
+  "keywords": [
+    "pi-package",
+    "agent-skills",
+    "engineering",
+    "obsidian",
+    "dev-log"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/juniorsundar/engineering-skills.git"
+  },
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}

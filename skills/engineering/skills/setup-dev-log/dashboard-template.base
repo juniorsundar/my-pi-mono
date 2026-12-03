@@ -1,0 +1,50 @@
+filters:
+  and:
+    - file.ext == "md"
+    - file.inFolder("{{root}}")
+formulas:
+  open_blockers: 'list(note["blocked-by"]).filter(!value.asFile() || !(value.asFile().properties.tags.contains("wayfinder/research/closed") || value.asFile().properties.tags.contains("wayfinder/prototype/closed") || value.asFile().properties.tags.contains("wayfinder/grilling/closed") || value.asFile().properties.tags.contains("wayfinder/task/closed") || value.asFile().properties.tags.contains("ticket/closed")))'
+properties:
+  formula.open_blockers:
+    displayName: Open blockers
+views:
+  - type: table
+    name: Maps
+    filters:
+      and:
+        - note.tags.contains("wayfinder/map")
+    order:
+      - file.name
+  - type: table
+    name: Open decisions
+    filters:
+      or:
+        - note.tags.contains("wayfinder/research/open")
+        - note.tags.contains("wayfinder/prototype/open")
+        - note.tags.contains("wayfinder/grilling/open")
+        - note.tags.contains("wayfinder/task/open")
+    groupBy:
+      property: note.map
+      direction: ASC
+    order:
+      - file.name
+      - note.order
+      - formula.open_blockers
+    sort:
+      - property: note.order
+        direction: ASC
+  - type: table
+    name: Open implementation work
+    filters:
+      and:
+        - note.tags.contains("ticket/open")
+    order:
+      - file.name
+      - formula.open_blockers
+  - type: table
+    name: References needing review
+    filters:
+      and:
+        - note["code-review-needed"] == true
+    order:
+      - file.name
