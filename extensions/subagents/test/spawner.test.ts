@@ -4,6 +4,7 @@ import { join } from "path";
 import { tmpdir } from "os";
 import {
   spawnSubagent,
+  listAvailableAgents,
   UnknownAgentError,
 } from "../src/spawner.js";
 import { WorkspaceStore } from "../src/workspace-store.js";
@@ -65,6 +66,17 @@ afterEach(() => {
   for (const dir of agentDirs.splice(0)) {
     try { rmSync(dir, { recursive: true, force: true }); } catch {}
   }
+});
+
+describe("listAvailableAgents", () => {
+  it("merges several dirs without duplicates and skips missing dirs", () => {
+    const a = makeAgentsDir();
+    const b = makeAgentsDir();
+    writeAgentDef(a, "scout");
+    writeAgentDef(a, "worker");
+    writeAgentDef(b, "worker");
+    expect(listAvailableAgents([a, join(a, "missing"), b]).sort()).toEqual(["scout", "worker"]);
+  });
 });
 
 describe("spawnSubagent", () => {

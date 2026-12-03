@@ -4,7 +4,7 @@ import type { Component } from "@earendil-works/pi-tui";
 import { spawnSubagent, listAvailableAgents } from "./spawner.js";
 import { isToolBlock, type ActivityFeedOutput } from "./activity-feed-formatter.js";
 import { renderActivityFeed } from "./activity-feed-renderer.js";
-import { parseAgentDefinitionFile } from "./agent-definition-parser.js";
+import { BUNDLED_AGENTS_DIR, parseAgentDefinitionFile } from "./agent-definition-parser.js";
 import { existsSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import { homedir } from "os";
@@ -142,7 +142,8 @@ function parseSubagentCommand(input: string): ParsedSubagentCommand | undefined 
 }
 
 export interface SubagentEntryPointOptions {
-  agentsDir?: string;
+  /** Later dirs override earlier ones. Default: bundled agents, then ~/.pi/agent/agents. */
+  agentsDir?: string | string[];
   /** Override the `subagents.enabled` setting (tests). */
   enabled?: boolean;
 }
@@ -151,7 +152,7 @@ export interface SubagentEntryPointOptions {
 export function resolveModel(
   agentType: string,
   args: Record<string, unknown>,
-  agentsDir: string,
+  agentsDir: string | string[],
 ): string | undefined {
   let model = args.model as string | undefined;
   if (!model) {
@@ -297,7 +298,7 @@ function pendantProgressStep(
   };
 }
 
-function buildToolDescription(agentsDir: string): string {
+function buildToolDescription(agentsDir: string | string[]): string {
   const agents = listAvailableAgents(agentsDir);
   if (agents.length === 0) {
     return "Delegate work to a subagent. Available agent types: (none found).";
@@ -388,7 +389,9 @@ export default function subagentEntryPoint(
   // `subagents.enabled: false` in settings.json keeps the whole extension off.
   if (!(options?.enabled ?? loadSubagentsEnabled())) return;
 
-  const agentsDir = options?.agentsDir ?? DEFAULT_AGENTS_DIR;
+  const agentsDir = options?.agentsDir ?? [BUNDLED_AGENTS_DIR, DEFAULT_AGENTS_DIR];
+  // models.json sits beside the user's agents dir, the last one.
+  const modelsDir = [agentsDir].flat().at(-1)!;
 
   // Append the orchestration guidelines to the system prompt, so subagent
   // delegation policy ships with the extension.
@@ -533,7 +536,7 @@ export default function subagentEntryPoint(
 
       const agentType = (args.agent as string) || "...";
       const model = resolveModel(agentType, args, agentsDir);
-      const contextWindow = resolveModelContextWindow(model, agentsDir, context.cwd);
+      const contextWindow = resolveModelContextWindow(model, modelsDir, context.cwd);
       const header = formatCallHeader(agentType, model, !!context.executionStarted, {
         bold: theme.bold.bind(theme),
         fg: theme.fg.bind(theme),

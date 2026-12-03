@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from "vitest";
-import { parseAgentDefinition, parseAgentDefinitionFile } from "../src/agent-definition-parser.js";
-import { mkdtempSync, writeFileSync, rmSync } from "fs";
+import { BUNDLED_AGENTS_DIR, parseAgentDefinition, parseAgentDefinitionFile } from "../src/agent-definition-parser.js";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "fs";
 import { join, resolve } from "path";
 import { tmpdir } from "os";
 
@@ -195,6 +195,41 @@ You are a scout.`
   afterAll(() => {
     rmSync(agentsDir, { recursive: true, force: true });
   });
+});
+
+describe("parseAgentDefinitionFile with several dirs", () => {
+  const base = mkdtempSync(join(tmpdir(), "pi-test-agents-multi-"));
+  const bundled = join(base, "bundled");
+  const user = join(base, "user");
+  mkdirSync(bundled);
+  mkdirSync(user);
+  writeFileSync(join(bundled, "reviewer.md"), "---\nname: reviewer\ndescription: bundled\n---\nBundled.");
+  writeFileSync(join(bundled, "only-bundled.md"), "---\nname: only-bundled\n---\nB.");
+  writeFileSync(join(user, "reviewer.md"), "---\nname: reviewer\ndescription: user\nextraArgs: ./x.ts\n---\nUser.");
+
+  it("the later dir overrides, and extraArgs resolve against the dir the file came from", () => {
+    const def = parseAgentDefinitionFile("reviewer", [bundled, user]);
+    expect(def.description).toBe("user");
+    expect(def.extraArgs).toEqual([join(user, "x.ts")]);
+  });
+
+  it("falls back to an earlier dir, and throws when no dir has the agent", () => {
+    expect(parseAgentDefinitionFile("only-bundled", [bundled, user]).systemPromptBody).toBe("B.");
+    expect(() => parseAgentDefinitionFile("nope", [bundled, user])).toThrow(/not found for "nope"/);
+  });
+
+  afterAll(() => {
+    rmSync(base, { recursive: true, force: true });
+  });
+});
+
+it("BUNDLED_AGENTS_DIR is the repo agents folder and holds the code reviewers", () => {
+  for (const name of ["code-reviewer-standards", "code-reviewer-spec", "code-reviewer-tests"]) {
+    const def = parseAgentDefinitionFile(name, BUNDLED_AGENTS_DIR);
+    expect(def.name).toBe(name);
+    expect(def.tools).not.toContain("edit");
+    expect(def.tools).not.toContain("write");
+  }
 });
 
 describe("error handling", () => {

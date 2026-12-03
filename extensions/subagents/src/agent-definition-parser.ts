@@ -1,6 +1,10 @@
 import { parse as parseYaml } from "yaml";
 import { readFileSync, existsSync } from "fs";
 import { resolve } from "path";
+import { fileURLToPath } from "url";
+
+/** Agent definitions shipped with this package (`<repo>/agents`); user and project definitions override them. */
+export const BUNDLED_AGENTS_DIR = fileURLToPath(new URL("../../../agents", import.meta.url));
 
 export interface AgentDefinition {
   name: string;
@@ -85,10 +89,13 @@ export function parseAgentDefinition(
   };
 }
 
+/** With several dirs, the last one holding `<agentName>.md` wins. */
 export function parseAgentDefinitionFile(
   agentName: string,
-  agentsDir: string
+  agentsDirs: string | string[]
 ): AgentDefinition {
+  const dirs = [agentsDirs].flat().reverse();
+  const agentsDir = dirs.find((dir) => existsSync(resolve(dir, `${agentName}.md`))) ?? dirs[0];
   const filePath = resolve(agentsDir, `${agentName}.md`);
   if (!existsSync(filePath)) {
     throw new Error(

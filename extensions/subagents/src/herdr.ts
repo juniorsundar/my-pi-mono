@@ -1,8 +1,8 @@
 // Subagents as interactive pi panes in herdr.
 //
 // Each subagent is a real `pi` in a Herdr Terminal (../../herdr), listed under the parent
-// in herdr's agents list. Definitions come from
-// ~/.pi/agent/agents/*.md and, in trusted projects, <cwd>/.pi/agents/*.md.
+// in herdr's agents list. Definitions come from this package's agents/*.md,
+// ~/.pi/agent/agents/*.md and, in trusted projects, <cwd>/.pi/agents/*.md (later wins).
 // Everything about a run lives in <cwd>/.pi/subagents/<id>/: the pi session,
 // system-prompt.md and meta.json.
 //
@@ -17,6 +17,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadSubagentsEnabled } from "./config.js";
+import { BUNDLED_AGENTS_DIR } from "./agent-definition-parser.js";
 import { createHerdr, lastText, newRunDir, piFlags, type Herdr, type HerdrTerminal } from "../../herdr/herdr.js";
 
 const TAB = "subagents";
@@ -59,7 +60,7 @@ const NOTES: Partial<Record<Status, string>> = {
 function loadAgents(cwd: string, trusted: boolean): Map<string, Agent> {
   const agents = new Map<string, Agent>();
   // Project definitions carry prompts and tool lists, so only trusted projects add theirs.
-  const dirs = [path.join(getAgentDir(), "agents"), ...(trusted ? [path.join(cwd, ".pi", "agents")] : [])];
+  const dirs = [BUNDLED_AGENTS_DIR, path.join(getAgentDir(), "agents"), ...(trusted ? [path.join(cwd, ".pi", "agents")] : [])];
   for (const dir of dirs) {
     for (const file of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
       if (!file.endsWith(".md")) continue;

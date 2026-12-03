@@ -1153,6 +1153,30 @@ describe("renderCall — tool call header", () => {
     expect(lines[1]).not.toContain("running");
   });
 
+  it("with several agents dirs, lists all, the later dir overrides, and models.json comes from the last dir", () => {
+    const bundled = makeAgentsDir();
+    const user = makeAgentsDir();
+    writeAgentDef(bundled, "scout", { description: "bundled scout" });
+    writeAgentDef(bundled, "planner", { description: "bundled planner" });
+    writeAgentDef(user, "scout", { description: "user scout", model: "local/model-large" });
+    writeFileSync(join(user, "models.json"), JSON.stringify({
+      providers: { local: { models: [{ id: "local/model-large", contextWindow: 200000 }] } },
+    }), "utf-8");
+
+    const pi = mockExtensionAPI();
+    subagentEntryPoint(pi as any, { agentsDir: [bundled, user] });
+    const toolDef = extractToolDef(pi);
+
+    expect(toolDef.description).toContain("- scout: user scout");
+    expect(toolDef.description).toContain("- planner: bundled planner");
+    const lines = callRender(
+      toolDef,
+      { agent: "scout", task: "test" },
+      { executionStarted: true, state: { usage: { input: 2100, output: 300 } } },
+    ).render(80);
+    expect(lines[1]).toContain("2.4K/200K tokens");
+  });
+
   it("shows known Subagent model context window as the token denominator", () => {
     const agentsDir = makeAgentsDir();
     writeAgentDef(agentsDir, "scout", { model: "local/model-large" });

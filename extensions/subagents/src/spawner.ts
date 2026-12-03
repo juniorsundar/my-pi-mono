@@ -27,7 +27,8 @@ export type ProgressCallback = (feed: ActivityFeedOutput) => void;
 export interface SpawnSubagentOptions {
   agentType: string;
   task: string;
-  agentsDir: string;
+  /** One dir, or several where later dirs override earlier ones. */
+  agentsDir: string | string[];
   workDir?: string;
   overrides?: BuildCommandOverrides;
   /** For testing: override the pi binary path. */
@@ -77,15 +78,18 @@ export class UnknownAgentError extends Error {
   }
 }
 
-/** List available agent types from a directory of .md agent definitions. */
-export function listAvailableAgents(agentsDir: string): string[] {
-  try {
-    return readdirSync(agentsDir)
-      .filter((f) => f.endsWith(".md"))
-      .map((f) => f.replace(/\.md$/, ""));
-  } catch {
-    return [];
-  }
+/** List available agent types from one or more directories of .md agent definitions. */
+export function listAvailableAgents(agentsDirs: string | string[]): string[] {
+  const names = [agentsDirs].flat().flatMap((dir) => {
+    try {
+      return readdirSync(dir)
+        .filter((f) => f.endsWith(".md"))
+        .map((f) => f.replace(/\.md$/, ""));
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set(names)];
 }
 
 export async function spawnSubagent(

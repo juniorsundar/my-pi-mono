@@ -70,11 +70,11 @@ A disposable child `pi` process spawned to perform a bounded task, then collecte
 _Avoid_: Worker, child process, delegate process (those are agent types or implementation details, not the generic concept)
 
 **Agent Type**:
-A named role (e.g. scout, worker, reviewer) defined by a `.md` file in the agents directory with YAML frontmatter specifying tools, model, system prompt, description, timeout, and inheritance flags.
+A named role (e.g. scout, worker, reviewer) defined by a `.md` file in an agents directory with YAML frontmatter specifying tools, model, system prompt, description, timeout, and inheritance flags.
 _Avoid_: Agent class, agent profile
 
 **Agent Definition**:
-The `.md` file that declares an agent type's configuration via YAML frontmatter. The body is the system prompt.
+The `.md` file that declares an agent type's configuration via YAML frontmatter. The body is the system prompt. Definitions load from this package's `agents/`, then `~/.pi/agent/agents/`, then (herdr backend, trusted projects) `<cwd>/.pi/agents/`; a later file with the same name overrides an earlier one.
 _Avoid_: Agent config, agent spec
 
 **Task**:
@@ -149,7 +149,7 @@ A TypeScript module that consumes `pi --mode json` NDJSON stdout, routes events,
 _Avoid_: Event filter, output filter
 
 **Tool description**:
-The auto-generated description text for the `subagent` tool, built once at extension registration. It iterates all agent definitions in `agents/*.md`, extracts each `description` field from YAML frontmatter, and produces a bullet list of available agent types with their descriptions. Agents without a `description` field are listed by name only.
+The auto-generated description text for the `subagent` tool, built once at extension registration. It iterates all agent definitions in the agents directories, extracts each `description` field from YAML frontmatter, and produces a bullet list of available agent types with their descriptions. Agents without a `description` field are listed by name only.
 _Avoid_: Agent list, capability matrix, agent catalog
 
 ### Flagged ambiguities

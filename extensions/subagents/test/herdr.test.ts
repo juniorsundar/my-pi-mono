@@ -54,7 +54,7 @@ function load(setup: (t: FakeTerminal) => void) {
     const out = await tool.execute("c1", { agent, title: "Do it", task: "the task" }, undefined, undefined, ctx);
     return { text: out.content[0].text as string, status: out.details.runs[0].status as string };
   };
-  return { fake, run, shutdown: () => handlers.session_shutdown() };
+  return { fake, run, tool, shutdown: () => handlers.session_shutdown() };
 }
 
 const sessionDir = (t: FakeTerminal) => t.start.piArgs[t.start.piArgs.indexOf("--session-dir") + 1];
@@ -101,5 +101,15 @@ describe("watch", () => {
     expect(out.status).toBe("exited");
     expect(out.text).toContain("Error: unknown model");
     expect(fake.callsOf("close")).toHaveLength(1);
+  });
+});
+
+describe("agent definitions", () => {
+  it("lists bundled agents, and a user definition overrides a bundled one", () => {
+    writeFileSync(join(agentDir, "agents", "code-reviewer-spec.md"), "---\nname: code-reviewer-spec\ndescription: user override\n---\n");
+    const { tool } = load(() => {});
+    expect(tool.description).toContain("- code-reviewer-tests: ");
+    expect(tool.description).toContain("- code-reviewer-spec: user override");
+    expect(tool.description).toContain("- worker: does work");
   });
 });
