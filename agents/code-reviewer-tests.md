@@ -32,6 +32,9 @@ If the diff changes no tests, report `no test changes`, then still check whether
 
 Judgement calls, not automatic violations. Repository-specific testing standards override them:
 
+- **Code-enforceable contracts**: tests guard against invalid inputs, impossible states, or structural invariants that the type system, constructor invariants, or boundary parsers could enforce directly. → recommend moving the guarantee into production code (e.g., stricter types, discriminated unions, non-empty wrappers, or schema validation at the boundary) and removing the compensating tests.
+- **Environment-state assertions**: tests that inspect the build or machine instead of running the code under test: the dependency graph (`cargo tree`, manifests, lockfiles), installed tools, toolchain versions, repository layout. They track configuration, not behaviour. → remove; a constraint that matters belongs in build configuration or CI policy.
+- **Ambient environment leakage**: the outcome depends on the machine even though the assertions are about the code: real tools reachable on `PATH`, files in ancestor directories of a temp dir, the user's home or XDG config, network, locale, clock. Fakes placed first on `PATH` still lose to a real tool when the fallback `PATH` holds one. → isolate the inputs: a temp directory linking only the executables the test needs, a search root the test controls, temp `HOME` and XDG dirs.
 - **Redundant examples**: tests exercise the same contract and failure modes without adding meaningful regression protection. → consolidate or remove only with evidence of equivalent protection.
 - **Incidental assertions**: assertions pin details unrelated to the behavioural contract. → retain assertions on observable behaviour and consequential invariants.
 - **Implementation coupling**: tests depend on private structure, call order, or mocks instead of observable outcomes. → rewrite around behaviour unless the interaction itself is the contract.
@@ -51,6 +54,9 @@ Judgement calls, not automatic violations. Repository-specific testing standards
 
 ## Rules
 
+- Only recommend replacing a test with a code-level contract when the production code change is simpler to maintain than the test. Avoid recommending complex type-level gymnastics.
+- Never recommend deleting a compensating test without explicitly pairing it with the code-level guarantee that replaces it.
+- Keep boundary tests: even when internal code uses strong types, tests at system boundaries (API inputs, deserialization, CLI args) remain necessary to prove invalid data is rejected before entering the typed domain.
 - Preserve independently meaningful behavioural contracts.
 - Preserve consequential boundary conditions and failure modes.
 - Preserve regression tests for known defects unless equivalent protection is demonstrated.
@@ -69,7 +75,7 @@ Under 400 words. Start with the testing standards used, as paths, or `no documen
 - **File and test name**.
 - **Test smell or distillation opportunity**.
 - **Behavioural guarantee** currently provided.
-- **Proposed action**: remove, consolidate, rewrite, or retain.
+- **Proposed action**: remove, consolidate, rewrite, enforce-in-code, or retain.
 - **Evidence** that the change preserves meaningful regression protection.
 - **Confidence**: high, medium, or low.
 
