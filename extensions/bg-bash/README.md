@@ -41,6 +41,9 @@ press **`Ctrl+B`**:
 ### Slash command
 
 - `/bg` or `/bg list` — list background tasks and their log files.
+- `/bg detach` — move the currently running foreground bash command to the
+  background (also works in RPC mode via `{"type": "prompt", "message": "/bg detach"}`,
+  where raw terminal keymaps do not reach extensions).
 - `/bg kill <id|all>` — stop a running background task (or all of them).
 
 ## Testing

@@ -115,7 +115,7 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
     }
     const parts: string[] = [];
     if (bgCount > 0) parts.push(`bg:${bgCount}`);
-    if (hasFg) parts.push("ctrl+b to bg");
+    if (hasFg) parts.push(ctx.mode === "rpc" ? "/bg detach" : "ctrl+b to bg");
     ctx.ui.setStatus(
       STATUS_KEY,
       ctx.ui.theme.fg(bgCount > 0 ? "warning" : "muted", parts.join(" · ")),
@@ -462,7 +462,7 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
   });
 
   pi.registerCommand("bg", {
-    description: "Manage background bash tasks: /bg [list | kill <id|all>]",
+    description: "Manage background bash tasks: /bg [list | detach | kill <id|all>]",
     getArgumentCompletions: (prefix) => {
       const trimmed = prefix.trimStart();
       if (trimmed.startsWith("kill ")) {
@@ -479,7 +479,7 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
           .map((c) => ({ value: `kill ${c}`, label: c }));
         return items.length > 0 ? items : null;
       }
-      const subs = ["list", "kill"].filter((s) => s.startsWith(trimmed));
+      const subs = ["list", "detach", "kill"].filter((s) => s.startsWith(trimmed));
       return subs.length > 0 ? subs.map((s) => ({ value: s, label: s })) : null;
     },
     handler: async (args, ctx) => {
@@ -489,6 +489,19 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
 
       if (sub === "list") {
         ctx.ui.notify(formatTaskList(manager.list()), "info");
+        return;
+      }
+
+      if (sub === "detach") {
+        const task = manager.backgroundCurrent();
+        if (!task) {
+          ctx.ui.notify("No foreground bash command is currently running.", "info");
+          return;
+        }
+        ctx.ui.notify(
+          `Moved bash command to background (${task.id}, pid ${task.pid ?? "?"})`,
+          "info",
+        );
         return;
       }
 
@@ -516,7 +529,7 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
         return;
       }
 
-      ctx.ui.notify("Usage: /bg [list | kill <id|all>]", "warning");
+      ctx.ui.notify("Usage: /bg [list | detach | kill <id|all>]", "warning");
     },
   });
 }

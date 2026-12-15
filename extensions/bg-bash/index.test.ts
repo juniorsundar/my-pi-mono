@@ -248,6 +248,39 @@ describe("bg-bash extension", () => {
     expect(h.sendMessage).not.toHaveBeenCalled();
   });
 
+  it("detaches the running foreground bash command via /bg detach (for RPC mode)", async () => {
+    const h = makeHarness();
+    cleanups.push(() => h.shutdown());
+    const bgCmd = h.commands.get("bg");
+    const bash = h.tools.get("bash");
+
+    // Idle: notifies that nothing is running.
+    await bgCmd.handler("detach", h.ctx);
+    expect(h.notify).toHaveBeenCalledWith("No foreground bash command is currently running.", "info");
+
+    const fgPromise = bash.execute(
+      "tc-detach",
+      { command: "echo before; sleep 0.2; echo after" },
+      undefined,
+      undefined,
+      { ...h.ctx, mode: "rpc" },
+    );
+
+    await waitFor(() => h.setStatus.mock.calls.some((c) => String(c[1]).includes("/bg detach")));
+
+    await bgCmd.handler("detach", { ...h.ctx, mode: "rpc" });
+
+    const fgResult = await fgPromise;
+    expect(fgResult.content[0].text).toContain("Moved to background as task bg-1");
+    expect(fgResult.structuredContent.background_task_id).toBe("bg-1");
+
+    await waitFor(() => h.sendMessage.mock.calls.length === 1);
+    const [msg, opts] = h.sendMessage.mock.calls[0]!;
+    expect(msg.content).toContain("Background bash task bg-1 finished (exit 0");
+    expect(msg.content).toContain("after");
+    expect(opts).toEqual({ triggerTurn: true, deliverAs: "followUp" });
+  });
+
   it("truncates large output tails while keeping exact line counts", () => {
     const buf = new OutputBuffer(5, 1024);
     buf.append(Buffer.from("1\n2\n3\n4\n5\n6\n7\n", "utf8"));
