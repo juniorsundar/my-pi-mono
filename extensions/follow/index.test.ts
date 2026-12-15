@@ -70,12 +70,19 @@ function jumps(loaded: ReturnType<typeof load>): { path: string; line: number; c
 const settled = (loaded: ReturnType<typeof load>, count: number) => vi.waitFor(() => expect(loaded.calls().length).toBeGreaterThanOrEqual(count));
 const idle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
+/** Loads the extension and turns Follow Mode on with /follow. */
+async function loadFollowing(...args: Parameters<typeof load>) {
+  const loaded = load(...args);
+  await slashFollow(loaded);
+  return loaded;
+}
+
 describe("follow: where the Companion Editor jumps", () => {
   it("jumps to the line and 0-based byte column of an edit in the middle of a line", async () => {
     const cwd = tempDir();
     const file = join(cwd, "a.txt");
     writeFileSync(file, "alpha\nbeta gamma\ndelta\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "edit", { path: "a.txt", edits: [{ oldText: "gamma", newText: "GAMMA" }] }, () =>
       writeFileSync(file, "alpha\nbeta GAMMA\ndelta\n"),
     );
@@ -87,7 +94,7 @@ describe("follow: where the Companion Editor jumps", () => {
     const cwd = tempDir();
     const file = join(cwd, "u.txt");
     writeFileSync(file, "héllo wörld\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "edit", { path: "u.txt" }, () => writeFileSync(file, "héllo world\n"));
     await settled(loaded, 1);
     // "héllo w" is 8 bytes: é takes two.
@@ -98,7 +105,7 @@ describe("follow: where the Companion Editor jumps", () => {
     const cwd = tempDir();
     const file = join(cwd, "w.txt");
     writeFileSync(file, "one\ntwo\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "write", { path: file, content: "one\nTWO\nthree\n" }, () => writeFileSync(file, "one\nTWO\nthree\n"));
     await settled(loaded, 1);
     expect(jumps(loaded)).toEqual([{ path: file, line: 2, col: 0 }]);
@@ -107,7 +114,7 @@ describe("follow: where the Companion Editor jumps", () => {
   it("jumps to the top of a file that write creates", async () => {
     const cwd = tempDir();
     const file = join(cwd, "new.txt");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "write", { path: "new.txt", content: "hello\n" }, () => writeFileSync(file, "hello\n"));
     await settled(loaded, 1);
     expect(jumps(loaded)).toEqual([{ path: file, line: 1, col: 0 }]);
@@ -117,7 +124,7 @@ describe("follow: where the Companion Editor jumps", () => {
     const cwd = tempDir();
     const file = join(cwd, "app.txt");
     writeFileSync(file, "a\nb");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "write", { path: "app.txt" }, () => writeFileSync(file, "a\nb\nc"));
     await settled(loaded, 1);
     expect(jumps(loaded)).toEqual([{ path: file, line: 2, col: 1 }]);
@@ -127,7 +134,7 @@ describe("follow: where the Companion Editor jumps", () => {
     const cwd = tempDir();
     const file = join(cwd, "same.txt");
     writeFileSync(file, "same\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "write", { path: "same.txt" }, () => writeFileSync(file, "same\n"));
     await idle();
     expect(loaded.calls()).toHaveLength(0);
@@ -137,7 +144,7 @@ describe("follow: where the Companion Editor jumps", () => {
     const cwd = tempDir();
     const file = join(cwd, "f.txt");
     writeFileSync(file, "before\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "edit", { path: "f.txt" }, () => writeFileSync(file, "after\n"), true);
     await idle();
     expect(loaded.calls()).toHaveLength(0);
@@ -147,7 +154,7 @@ describe("follow: where the Companion Editor jumps", () => {
     const cwd = tempDir();
     const file = join(cwd, "blocked.txt");
     writeFileSync(file, "before\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     const ctx = { cwd };
     await loaded.handlers.get("tool_call")?.({ type: "tool_call", toolName: "write", toolCallId: "c9", input: { path: "blocked.txt" } }, ctx);
     await loaded.handlers.get("tool_execution_end")?.({ type: "tool_execution_end", toolCallId: "c9", toolName: "write", isError: true }, ctx);
@@ -162,7 +169,7 @@ describe("follow: where the Companion Editor jumps", () => {
     const cwd = tempDir();
     const file = join(cwd, "g.txt");
     writeFileSync(file, "x\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "bash", { command: "echo y > g.txt" }, () => writeFileSync(file, "y\n"));
     await runTool(loaded, cwd, "read", { path: "g.txt" }, () => writeFileSync(file, "z\n"));
     await idle();
@@ -175,7 +182,7 @@ describe("follow: talking to the Companion Editor", () => {
     const cwd = tempDir();
     const file = join(cwd, "a.txt");
     writeFileSync(file, "a\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "write", { path: "a.txt" }, () => writeFileSync(file, "b\n"));
     await settled(loaded, 1);
     const [cmd, args, options] = loaded.calls()[0];
@@ -188,7 +195,7 @@ describe("follow: talking to the Companion Editor", () => {
     const cwd = tempDir();
     const file = join(cwd, "it's a \\ file.txt");
     writeFileSync(file, "a\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     await runTool(loaded, cwd, "write", { path: file }, () => writeFileSync(file, "b\n"));
     await settled(loaded, 1);
     expect(jumps(loaded)[0].path).toBe(file);
@@ -201,7 +208,7 @@ describe("follow: talking to the Companion Editor", () => {
     const failing = vi.fn(async () => {
       throw new Error("E247: no registered server");
     });
-    const loaded = load({ NV_SOCKET: SOCKET }, failing as any);
+    const loaded = await loadFollowing({ NV_SOCKET: SOCKET }, failing as any);
     await expect(runTool(loaded, cwd, "write", { path: "a.txt" }, () => writeFileSync(file, "b\n"))).resolves.toBeUndefined();
     await settled(loaded, 1);
     await idle(); // an unhandled rejection would fail the run
@@ -218,7 +225,7 @@ describe("follow: talking to the Companion Editor", () => {
       order.push(line);
       return { code: 0, stdout: "", stderr: "", killed: false };
     });
-    const loaded = load({ NV_SOCKET: SOCKET }, slowFirst as any);
+    const loaded = await loadFollowing({ NV_SOCKET: SOCKET }, slowFirst as any);
     await runTool(loaded, cwd, "write", { path: "a.txt" }, () => writeFileSync(file, "1\nX\n3\n"));
     await runTool(loaded, cwd, "write", { path: "a.txt" }, () => writeFileSync(file, "1\nX\n3\nY\n"));
     await vi.waitFor(() => expect(order).toHaveLength(2));
@@ -234,28 +241,34 @@ async function slashFollow(loaded: ReturnType<typeof load>): Promise<string[]> {
 }
 
 describe("follow: the /follow toggle", () => {
-  it("turns Follow Mode off and back on, saying which state it is in", async () => {
+  it("starts off by default, and turns Follow Mode on and back off", async () => {
     const cwd = tempDir();
     const file = join(cwd, "t.txt");
     writeFileSync(file, "a\n");
     const loaded = load();
 
-    expect(await slashFollow(loaded)).toEqual([expect.stringMatching(/\boff\b/i)]);
+    // Default off: no jump before /follow is enabled.
     await runTool(loaded, cwd, "write", { path: "t.txt" }, () => writeFileSync(file, "b\n"));
     await idle();
-    expect(loaded.calls()).toHaveLength(0); // off: no jump
+    expect(loaded.calls()).toHaveLength(0);
 
     expect(await slashFollow(loaded)).toEqual([expect.stringMatching(/\bon\b/i)]);
     await runTool(loaded, cwd, "write", { path: "t.txt" }, () => writeFileSync(file, "c\n"));
     await settled(loaded, 1);
-    expect(jumps(loaded)).toEqual([{ path: file, line: 1, col: 0 }]); // on again
+    expect(jumps(loaded)).toEqual([{ path: file, line: 1, col: 0 }]);
+
+    expect(await slashFollow(loaded)).toEqual([expect.stringMatching(/\boff\b/i)]);
+    loaded.exec.mockClear();
+    await runTool(loaded, cwd, "write", { path: "t.txt" }, () => writeFileSync(file, "d\n"));
+    await idle();
+    expect(loaded.calls()).toHaveLength(0);
   });
 
   it("does not jump for a call that was already running when it was turned off", async () => {
     const cwd = tempDir();
     const file = join(cwd, "t.txt");
     writeFileSync(file, "a\n");
-    const loaded = load();
+    const loaded = await loadFollowing();
     const ctx = { cwd };
     await loaded.handlers.get("tool_call")?.({ type: "tool_call", toolName: "write", toolCallId: "c1", input: { path: "t.txt" } }, ctx);
     await slashFollow(loaded); // off
@@ -344,7 +357,6 @@ describe("follow: the Change Summary", () => {
     const file = join(cwd, "off.txt");
     writeFileSync(file, "a\n");
     const loaded = load();
-    await slashFollow(loaded); // off
     await runTool(loaded, cwd, "write", { path: "off.txt" }, () => writeFileSync(file, "b\n"));
     await endRun(loaded, cwd);
     await idle();
@@ -418,8 +430,6 @@ describe("follow: /changes", () => {
     const loaded = load();
     await twoChanges(loaded, cwd);
     await runTool(loaded, cwd, "edit", { path: "old.txt" }, () => writeFileSync(file, "one\nTWO\nTHREE\n")); // later, further down
-    await vi.waitFor(() => expect(loaded.calls().length).toBeGreaterThanOrEqual(3)); // Follow Mode's own jumps
-    loaded.exec.mockClear();
     const { said } = await slashChanges(loaded, cwd, 0); // newest first: old.txt
     expect(jumps(loaded)).toEqual([{ path: file, line: 3, col: 0 }]);
     expect(said).toEqual([]);
@@ -429,8 +439,6 @@ describe("follow: /changes", () => {
     const cwd = tempDir();
     const loaded = load();
     await twoChanges(loaded, cwd);
-    await vi.waitFor(() => expect(loaded.calls().length).toBeGreaterThanOrEqual(2));
-    loaded.exec.mockClear();
     const { said } = await slashChanges(loaded, cwd);
     expect(loaded.calls()).toHaveLength(0);
     expect(said).toEqual([]);
@@ -439,7 +447,6 @@ describe("follow: /changes", () => {
   it("works with /follow off", async () => {
     const cwd = tempDir();
     const loaded = load();
-    await slashFollow(loaded); // off
     await twoChanges(loaded, cwd);
     expect(loaded.calls()).toHaveLength(0);
     await slashChanges(loaded, cwd, 1);
@@ -468,7 +475,6 @@ describe("follow: /changes", () => {
     const cwd = tempDir();
     const loaded = load();
     await twoChanges(loaded, cwd);
-    await vi.waitFor(() => expect(loaded.calls().length).toBeGreaterThanOrEqual(2));
     loaded.exec.mockResolvedValue({ code: 0, stdout: `${reason}\n`, stderr: "", killed: false });
     const { said } = await slashChanges(loaded, cwd, 0);
     expect(said).toEqual([expect.stringMatching(message)]);
@@ -481,7 +487,6 @@ describe("follow: /changes", () => {
     const cwd = tempDir();
     const loaded = load();
     await twoChanges(loaded, cwd);
-    await vi.waitFor(() => expect(loaded.calls().length).toBeGreaterThanOrEqual(2));
     loaded.exec.mockImplementation(outcome as any);
     const { said } = await slashChanges(loaded, cwd, 0);
     expect(said).toEqual([expect.stringMatching(/could not reach the Companion Editor/i)]);
@@ -524,7 +529,7 @@ async function withNvim(files: Record<string, string>, body: (t: RealNvim) => Pr
       finished++;
       return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr, killed: false };
     };
-    const loaded = load({ NV_SOCKET: socket }, exec as any);
+    const loaded = await loadFollowing({ NV_SOCKET: socket }, exec as any);
     await body({
       cwd,
       paths,

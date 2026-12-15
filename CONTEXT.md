@@ -373,7 +373,7 @@ The nvim that `nv` opens beside a pi session, linked to it through `NV_SOCKET`.
 _Avoid_: side editor, nvim pane, split editor
 
 **Follow Mode**:
-The Companion Editor jumping on its own to the first changed line and column of each successful `edit` or `write` in the main session. It never moves while the user is typing in the editor, and never overwrites an unsaved buffer. Toggled with `/follow`, which affects only these automatic jumps.
+The Companion Editor jumping on its own to the first changed line and column of each successful `edit` or `write` in the main session. It never moves while the user is typing in the editor, and never overwrites an unsaved buffer. Off by default; toggled with `/follow`, which affects only these automatic jumps.
 _Avoid_: auto-jump, sync mode, editor tracking
 
 **Change Summary**:

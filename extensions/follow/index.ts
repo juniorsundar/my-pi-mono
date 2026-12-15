@@ -66,7 +66,7 @@ export default function followExtension(pi: ExtensionAPI) {
   const isMainSession = process.env.PI_SUBAGENT_CHILD !== "1" && process.env.PI_HERDR_SUBAGENT !== "1" && !process.env.PI_PERSONA_SESSION;
   if (!isMainSession) return;
 
-  let following = true;
+  let following = false;
   pi.registerCommand("follow", {
     description: "Turn Follow Mode on or off: the Companion Editor jumps to each edit/write",
     handler: async (_args, ctx) => {
