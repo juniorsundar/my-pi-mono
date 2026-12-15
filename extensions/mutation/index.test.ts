@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import mutationExtension from "./index.js";
-import { setCurrentProfile } from "./permission-policy.js";
+import { DEFAULT_PROFILE, getCurrentProfile, setCurrentProfile } from "./permission-policy.js";
 
 // The Neovim launch utilities are mocked at the seam shared with the bash
 // approval tests. commandExists defaults to "nvim available"; individual
@@ -126,7 +126,7 @@ function mockNvimDecision(decision: "approve" | "deny", editedContent?: string) 
 
 describe("mutation tool_call approval wiring", () => {
   afterEach(() => {
-    setCurrentProfile("ask");
+    setCurrentProfile(DEFAULT_PROFILE);
     delete process.env.PI_SUBAGENT_CHILD;
     delete process.env.PI_PERMISSION_PROFILE;
     runNeovimWithArgsProcess.mockReset();
@@ -149,6 +149,22 @@ describe("mutation tool_call approval wiring", () => {
     mutationExtension(pi);
 
     expect(tools).toHaveLength(0);
+  });
+
+  it("defaults to yolo profile on session_start when unset", async () => {
+    setCurrentProfile("ask");
+    delete process.env.PI_PERMISSION_PROFILE;
+    const { pi, handlers } = makePi();
+    const { ctx } = makeInteractiveCtx(process.cwd());
+    mutationExtension(pi);
+
+    await handlers.session_start![0]!(
+      {},
+      { ...ctx, sessionManager: { getEntries: () => [] } },
+    );
+
+    expect(getCurrentProfile()).toBe("yolo");
+    expect(ctx.ui.setStatus).toHaveBeenCalledWith("permissions", "perm:yolo");
   });
 
   it("bypasses edit/write confirmation in yolo profile", async () => {

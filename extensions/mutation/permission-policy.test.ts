@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_PROFILE,
   evaluateConfirmation,
   evaluatePermission,
   isCatastrophicBash,
@@ -8,6 +9,9 @@ import {
 } from "./permission-policy.js";
 
 describe("permission policy", () => {
+  it("defaults to yolo profile", () => {
+    expect(DEFAULT_PROFILE).toBe("yolo");
+  });
   it("parses known profiles and rejects unknown values", () => {
     expect(parseProfile("safe")).toBe("safe");
     expect(parseProfile(" ASK ")).toBe("ask");

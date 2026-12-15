@@ -57,7 +57,7 @@ back to a plain text confirm. A second mutation arriving while an approval is pe
 
 ## Permission Profiles
 
-`safe` / `ask` / `yolo` via the `/permissions` command, with a status-bar
+`safe` / `ask` / `yolo` (default: `yolo`) via the `/permissions` command, with a status-bar
 indicator and session restore. Protected paths (`.env`, `.ssh`, `.gnupg`,
 `node_modules`, `.git`, secrets) are blocked in every profile. `yolo` bypasses
 ordinary confirmations but still blocks catastrophic shell commands. Profile

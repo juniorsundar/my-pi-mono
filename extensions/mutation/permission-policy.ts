@@ -1,6 +1,6 @@
 export type Profile = "safe" | "ask" | "yolo";
 
-export const DEFAULT_PROFILE: Profile = "ask";
+export const DEFAULT_PROFILE: Profile = "yolo";
 export const PROFILE_STATE_CUSTOM_TYPE = "permission-policy";
 
 const PROFILES = new Set<Profile>(["safe", "ask", "yolo"]);
