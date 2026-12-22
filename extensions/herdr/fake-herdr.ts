@@ -19,6 +19,7 @@ export type FakeCall = [address: string, method: string, ...args: unknown[]];
 export function createFakeHerdr() {
   const terminals: FakeTerminal[] = [];
   const calls: FakeCall[] = [];
+  const state = { skillText: undefined as string | undefined };
 
   const herdr: Herdr = {
     async startPi(start) {
@@ -40,6 +41,10 @@ export function createFakeHerdr() {
       calls.push([name, "find"]);
       const t = terminals.find((t) => t.start.name === name);
       return t && handle(t);
+    },
+    async skill() {
+      calls.push(["", "skill"]);
+      return state.skillText;
     },
   };
 
@@ -86,5 +91,16 @@ export function createFakeHerdr() {
   /** Calls of one method, without the address and method name. */
   const callsOf = (method: string) => calls.filter((c) => c[1] === method).map(([address, , ...args]) => ({ address, args }));
 
-  return { herdr, terminals, calls, callsOf };
+  return {
+    herdr,
+    terminals,
+    calls,
+    callsOf,
+    get skillText() {
+      return state.skillText;
+    },
+    set skillText(value: string | undefined) {
+      state.skillText = value;
+    },
+  };
 }

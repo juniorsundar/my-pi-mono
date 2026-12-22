@@ -70,6 +70,28 @@ describe("find", () => {
   });
 });
 
+describe("skill", () => {
+  it("runs hc --skill with a timeout and returns trimmed stdout", async () => {
+    const { exec, calls } = fakeExec({ "hc --skill": { stdout: "\n# hc manual\n\nUse hc.\n\n" } });
+    expect(await createHerdr(exec).skill()).toBe("# hc manual\n\nUse hc.");
+    expect(calls).toEqual([["hc", "--skill"]]);
+    expect(exec.mock.calls[0][2]).toEqual({ timeout: 5000 });
+  });
+
+  it("returns undefined when hc --skill fails, rejects, or returns empty output", async () => {
+    const failed = fakeExec({ "hc --skill": { code: 1, stderr: "not found" } });
+    expect(await createHerdr(failed.exec).skill()).toBeUndefined();
+
+    const empty = fakeExec({ "hc --skill": { stdout: "   \n" } });
+    expect(await createHerdr(empty.exec).skill()).toBeUndefined();
+
+    const throwing = vi.fn(async () => {
+      throw new Error("ENOENT");
+    });
+    expect(await createHerdr(throwing).skill()).toBeUndefined();
+  });
+});
+
 async function started(script: Record<string, Reply | Reply[]> = {}) {
   const fake = fakeExec({ "hc run": RUN_OK, ...script });
   const terminal = await createHerdr(fake.exec, { retryMs: 0 }).startPi({ name: "n", cwd: "/", parent: "t1", env: {}, piArgs: [] });

@@ -1,6 +1,7 @@
 // Herdr Terminals: a `pi` in a paneless hc terminal listed under the main agent (CONTEXT.md).
-// The one place in this repo that builds `hc` and `herdr-app` argv. Not an extension (no index.ts):
-// subagents and Persona sessions import it and keep their own wait loops.
+// The one place in this repo that builds `hc` and `herdr-app` argv.
+// `index.ts` is the pi extension (loads `hc --skill` when inside herdr);
+// subagents and Persona sessions import this library and keep their own wait loops.
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { randomBytes } from "node:crypto";
@@ -118,7 +119,15 @@ export function createHerdr(exec: Exec, { retryMs = 2000 }: HerdrOptions = {}) {
     return t?.address ? terminal(t.address) : undefined;
   }
 
-  return { startPi, find };
+  /** Output of `hc --skill`, or undefined when hc fails or returns empty text. */
+  async function skill(): Promise<string | undefined> {
+    const r = await exec("hc", ["--skill"], { timeout: 5000 }).catch(() => undefined);
+    if (!r || r.code !== 0) return undefined;
+    const text = r.stdout.trim();
+    return text || undefined;
+  }
+
+  return { startPi, find, skill };
 }
 
 /**
