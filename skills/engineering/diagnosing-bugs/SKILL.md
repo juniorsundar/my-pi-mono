@@ -101,13 +101,11 @@ If you cannot state the prediction, the hypothesis is a vibe: discard or sharpen
 
 Each probe must map to a specific prediction from Phase 3. **Change one variable at a time.**
 
-Tool preference:
+**Debugger first.** Check for a debugger suited to the target runtime, including built-in tools. If none is available, **ask the user to install one**. Name the tool and explain which prediction you'll test with it. Wait for their reply before falling back to logs.
 
-1. **Debugger / REPL inspection** if the env supports it. One breakpoint beats ten logs.
-2. **Targeted logs** at the boundaries that distinguish hypotheses.
-3. Never "log everything and grep".
+Run the minimised repro under the debugger. Set a breakpoint where the hypotheses predict different behaviour and inspect the call stack and locals. If a value changes unexpectedly, use a watchpoint where supported to catch the write.
 
-**Tag every debug log** with a unique prefix, e.g. `[DEBUG-a4f2]`. Cleanup at the end becomes a single grep. Untagged logs survive; tagged logs die.
+**Targeted logs** are a fallback if the user declines installation, the debugger can't reach the failing code, or pausing changes the behaviour. Log only what distinguishes the hypotheses. Tag each temporary log with a unique prefix, e.g. `[DEBUG-a4f2]`, for cleanup.
 
 **Perf branch.** For performance regressions, logs are usually wrong. Instead: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second.
 
