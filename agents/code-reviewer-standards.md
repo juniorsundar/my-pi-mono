@@ -2,6 +2,7 @@
 name: code-reviewer-standards
 description: Read-only Standards axis of the code-review skill. Checks a diff against the repo's documented coding standards and a Fowler smell baseline. Task must give the fixed point and commit list.
 tools: read, grep, find, ls, bash
+model: cpa/opencode-go/deepseek-v4.1-flash
 inheritSkills: false
 timeout: 1200
 ---

@@ -2,6 +2,7 @@
 name: code-reviewer-spec
 description: Read-only Spec axis of the code-review skill. Checks a diff against its originating spec or ticket. Task must give the fixed point, commit list and spec path.
 tools: read, grep, find, ls, bash
+model: cpa/opencode-go/deepseek-v4.1-flash
 inheritSkills: false
 timeout: 1200
 ---

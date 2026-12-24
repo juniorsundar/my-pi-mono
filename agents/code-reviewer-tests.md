@@ -2,6 +2,7 @@
 name: code-reviewer-tests
 description: Read-only Distillation axis of the code-review skill. Reviews a diff's test changes for redundancy, complexity and maintenance burden while preserving behavioural guarantees. Task must give the fixed point and commit list; spec path optional.
 tools: read, grep, find, ls, bash
+model: cpa/opencode-go/deepseek-v4.1-flash
 inheritSkills: false
 timeout: 1800
 ---
