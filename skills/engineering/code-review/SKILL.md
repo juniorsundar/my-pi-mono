@@ -34,7 +34,7 @@ Look for the originating spec, in this order:
 
 ### 3. Spawn the reviewers in parallel
 
-Each axis has its own agent definition carrying its brief, rules and report format; the reviewers find their own standards sources and related tests. Call the `subagent` tool once per axis, all together, in the foreground:
+Each axis has its own agent definition carrying its brief, rules and report format; the reviewers find their own standards sources and related tests. Call the `subagent`/`Agent`/`task` tool once per axis, all together, in the foreground:
 
 | Axis | `agent` | Runs |
 | --- | --- | --- |
