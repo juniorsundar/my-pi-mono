@@ -38,7 +38,14 @@ export interface BgTaskSummary {
   wallTimeSeconds: number;
   logPath: string;
   excludeFromContext: boolean;
+  totalLines: number;
+  totalBytes: number;
+  lastLine: string;
 }
+
+export type BgTaskEvent =
+  | { type: "data"; id: string; chunk: Buffer }
+  | { type: "change"; id?: string };
 
 export interface OutputTail {
   content: string;
@@ -198,6 +205,7 @@ export class OutputBuffer {
   private completedLines = 0;
   private hasOpenLine = false;
   private finished = false;
+  private versionCount = 0;
   private stream: WriteStream | undefined;
   private logPathValue: string | undefined;
   private logErrorValue: string | undefined;
@@ -206,6 +214,38 @@ export class OutputBuffer {
     this.maxLines = maxLines;
     this.maxBytes = maxBytes;
     this.maxRollingBytes = Math.max(maxBytes * 2, 1024);
+  }
+
+  get version(): number {
+    return this.versionCount;
+  }
+
+  getStats(): { totalLines: number; totalBytes: number } {
+    return { totalLines: this.totalLines(), totalBytes: this.totalBytes };
+  }
+
+  lastNonEmptyLine(): string {
+    if (!this.tailText) return "";
+    const window = this.tailText.length > 8192 ? this.tailText.slice(-8192) : this.tailText;
+    const lines = window.split("\n");
+    for (let i = lines.length - 1; i >= 0; i--) {
+      let line = lines[i]!;
+      if (line.includes("\r")) {
+        const parts = line.split("\r");
+        line = "";
+        for (let j = parts.length - 1; j >= 0; j--) {
+          const cleaned = stripAnsiForPreview(parts[j]!).trim();
+          if (cleaned) {
+            line = cleaned;
+            break;
+          }
+        }
+      } else {
+        line = stripAnsiForPreview(line).trim();
+      }
+      if (line) return line;
+    }
+    return "";
   }
 
   get logPath(): string | undefined {
@@ -248,7 +288,8 @@ export class OutputBuffer {
     } else if (!this.logErrorValue) {
       if (this.totalLines() > this.maxLines || this.totalBytes > this.maxBytes) {
         this.ensureLogFile("pi-bash");
-        this.stream?.write(data);
+        const activeStream = this.stream as WriteStream | undefined;
+        activeStream?.write(data);
       } else {
         this.rawChunks.push(data);
       }
@@ -351,6 +392,7 @@ export class OutputBuffer {
 
   private appendText(text: string): void {
     if (!text) return;
+    this.versionCount++;
     const bytes = Buffer.byteLength(text, "utf8");
     this.totalBytes += bytes;
 
@@ -382,6 +424,19 @@ export class OutputBuffer {
         : trimmed;
     this.tailBytes = Buffer.byteLength(this.tailText, "utf8");
   }
+}
+
+function stripAnsiForPreview(str: string): string {
+  return str
+    // OSC sequences (BEL or ST terminated)
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
+    // CSI sequences
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
+    // Other 2-byte ESC sequences
+    .replace(/\x1b[@-Z\\-_]/g, "")
+    // Remaining C0 control chars except tab
+    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "")
+    .replace(/\t/g, "  ");
 }
 
 function sliceUtf8Tail(str: string, maxBytes: number): string {
@@ -429,6 +484,7 @@ export class BgBashManager {
   private closed = false;
   private readonly foregroundRuns: ActiveRun[] = [];
   private readonly tasks = new Map<string, ActiveRun>();
+  private readonly listeners = new Set<(event: BgTaskEvent) => void>();
 
   constructor(options: BgBashManagerOptions = {}) {
     this.onComplete = options.onComplete;
@@ -436,6 +492,28 @@ export class BgBashManager {
     this.resolveShell = options.resolveShell ?? defaultResolveShell;
     this.maxLines = options.maxLines ?? DEFAULT_MAX_LINES;
     this.maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  }
+
+  subscribe(listener: (event: BgTaskEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(event: BgTaskEvent): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(event);
+      } catch {
+        // Isolate subscriber errors from process lifecycle.
+      }
+    }
+  }
+
+  private notifyStateChange(id?: string): void {
+    this.onStateChange?.();
+    this.emit({ type: "change", id });
   }
 
   hasForeground(): boolean {
@@ -454,10 +532,15 @@ export class BgBashManager {
     return [...this.tasks.values()].map((t) => this.toSummary(t));
   }
 
-  getStatus(id: string): { summary: BgTaskSummary; tail: OutputTail } | undefined {
+  getSummary(id: string): BgTaskSummary | undefined {
+    const task = this.tasks.get(id);
+    return task ? this.toSummary(task) : undefined;
+  }
+
+  getStatus(id: string): { summary: BgTaskSummary; tail: OutputTail; version: number } | undefined {
     const task = this.tasks.get(id);
     if (!task) return undefined;
-    return { summary: this.toSummary(task), tail: task.buffer.tail() };
+    return { summary: this.toSummary(task), tail: task.buffer.tail(), version: task.buffer.version };
   }
 
   /** Move the most recently started foreground bash command to the background. */
@@ -482,7 +565,7 @@ export class BgBashManager {
       run.resolveForegroundBackgrounded = undefined;
       resolveBg?.(summary, partialOutput);
 
-      this.onStateChange?.();
+      this.notifyStateChange(id);
       return summary;
     }
     return undefined;
@@ -493,6 +576,7 @@ export class BgBashManager {
     if (!task || task.status !== "running") return false;
     task.suppressNotification = suppressNotification;
     task.status = "killed";
+    task.endedAt = Date.now();
     if (task.timeoutHandle) {
       clearTimeout(task.timeoutHandle);
       task.timeoutHandle = undefined;
@@ -500,7 +584,7 @@ export class BgBashManager {
     if (task.child.pid) {
       killProcessTree(task.child.pid);
     }
-    this.onStateChange?.();
+    this.notifyStateChange(id);
     return true;
   }
 
@@ -557,7 +641,7 @@ export class BgBashManager {
 
     this.tasks.set(id, run);
     this.attachProcessLifecycle(run, timeoutMs);
-    this.onStateChange?.();
+    this.notifyStateChange(id);
     return this.toSummary(run);
   }
 
@@ -592,7 +676,7 @@ export class BgBashManager {
     };
 
     this.foregroundRuns.push(run);
-    this.onStateChange?.();
+    this.notifyStateChange();
 
     const foregroundPromise = new Promise<ForegroundOutcome>((resolve, reject) => {
       let fgSettled = false;
@@ -713,6 +797,8 @@ export class BgBashManager {
       buffer.append(chunk);
       if (run.state === "foreground") {
         run.onData?.(chunk);
+      } else if (run.state === "background" && run.id) {
+        this.emit({ type: "data", id: run.id, chunk });
       }
     };
 
@@ -757,7 +843,7 @@ export class BgBashManager {
 
       buffer.finish();
       await buffer.close();
-      this.onStateChange?.();
+      this.notifyStateChange(run.id);
 
       if (wasBackground && !run.suppressNotification && !this.closed) {
         const tail = buffer.tail();
@@ -781,6 +867,7 @@ export class BgBashManager {
 
   private toSummary(run: ActiveRun): BgTaskSummary {
     const end = run.endedAt ?? Date.now();
+    const stats = run.buffer.getStats();
     return {
       id: run.id ?? "fg",
       command: run.command,
@@ -793,6 +880,9 @@ export class BgBashManager {
       wallTimeSeconds: roundTenths((end - run.startedAt) / 1000),
       logPath: run.buffer.logPath ?? "",
       excludeFromContext: run.excludeFromContext,
+      totalLines: stats.totalLines,
+      totalBytes: stats.totalBytes,
+      lastLine: run.buffer.lastNonEmptyLine(),
     };
   }
 }

@@ -2,14 +2,14 @@
 // let the agent start background bash commands directly (`bash` with `background: true`),
 // and automatically deliver completed task output back to the agent as a message.
 
+import * as piCodingAgent from "@earendil-works/pi-coding-agent";
 import {
   getShellConfig,
-  SHELL_COMMAND_ENV_VAR,
   type BashOperations,
   type ExtensionAPI,
   type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import { matchesKey } from "@earendil-works/pi-tui";
+import { isKeyRelease, matchesKey, type ScrollViewScrollbar, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { StringEnum } from "../schema/string-enum.js";
 import {
@@ -23,6 +23,11 @@ import {
   type BgTaskSummary,
   type OutputTail,
 } from "./runner.js";
+import { formatElapsedCompact, sanitizeOutputLines } from "./viewer.js";
+import { BgBashFleet, BgBashWidget } from "./widgets.js";
+
+const SHELL_COMMAND_ENV_VAR =
+  (piCodingAgent as { SHELL_COMMAND_ENV_VAR?: string }).SHELL_COMMAND_ENV_VAR ?? "PI_BASH_COMMAND";
 
 const CUSTOM_MESSAGE_TYPE = "bg-bash";
 const STATUS_KEY = "bg-bash";
@@ -104,6 +109,35 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
     onComplete: (done) => deliverCompletion(done),
   });
 
+  const fleet = new BgBashFleet(manager, {
+    isPromptActive: () => inPrompt,
+    getScrollbarMode: () => getFullscreenScrollbar(pi),
+    onStateChange: () => widget.update(),
+  });
+
+  const widget = new BgBashWidget(manager, () => fleet.getViewingTaskId());
+
+  function attachUI(ctx: ExtensionContext | undefined): void {
+    if (!ctx) return;
+    activeCtx = ctx;
+    if (ctx.hasUI && ctx.mode !== "rpc") {
+      widget.setUICtx(ctx.ui as any);
+      fleet.setUICtx(ctx.ui as any);
+    }
+  }
+
+  // Register custom Claude Code-style completion card renderer for bg-bash messages.
+  if (typeof pi.registerMessageRenderer === "function") {
+    pi.registerMessageRenderer<BgTaskCompletion>(
+      CUSTOM_MESSAGE_TYPE,
+      (message, { expanded }, theme) => {
+        const done = message.details;
+        if (!done) return undefined;
+        return new Text(renderCompletionCard(done, expanded, theme), 0, 0);
+      },
+    );
+  }
+
   function updateStatus(): void {
     const ctx = activeCtx;
     if (!ctx?.hasUI) return;
@@ -153,21 +187,30 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
   });
 
   pi.on("session_start", (_event, ctx) => {
-    activeCtx = ctx;
+    attachUI(ctx);
     unsubscribeTerminalInput?.();
     unsubscribeTerminalInput = undefined;
 
     if (ctx.hasUI && typeof ctx.ui.onTerminalInput === "function") {
       unsubscribeTerminalInput = ctx.ui.onTerminalInput((data) => {
-        if (inPrompt || !manager.hasForeground()) return undefined;
-        if (!matchKey(data, "ctrl+b")) return undefined;
-        const task = manager.backgroundCurrent();
-        if (!task) return undefined;
-        ctx.ui.notify(
-          `Moved bash command to background (${task.id}, pid ${task.pid ?? "?"})`,
-          "info",
-        );
-        return { consume: true };
+        if (
+          !isKeyRelease(data) &&
+          !inPrompt &&
+          !fleet.isViewerOpen() &&
+          manager.hasForeground() &&
+          matchKey(data, "ctrl+b") &&
+          fleet.editorHasFocus()
+        ) {
+          const task = manager.backgroundCurrent();
+          if (task) {
+            ctx.ui.notify(
+              `Moved bash command to background (${task.id}, pid ${task.pid ?? "?"}) — ↓ or → to follow`,
+              "info",
+            );
+            return { consume: true };
+          }
+        }
+        return fleet.handleKey(data);
       });
     }
 
@@ -177,6 +220,8 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
   pi.on("session_shutdown", () => {
     unsubscribeTerminalInput?.();
     unsubscribeTerminalInput = undefined;
+    fleet.dispose();
+    widget.dispose();
     manager.shutdown();
     if (activeCtx?.hasUI) {
       activeCtx.ui.setStatus(STATUS_KEY, undefined);
@@ -201,7 +246,7 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
     outputSchema: bashOutputSchema,
 
     async execute(_toolCallId, params, signal, onUpdate, ctx) {
-      if (ctx) activeCtx = ctx;
+      attachUI(ctx);
       const cwd = ctx?.cwd || process.cwd();
       const settings = safeGetSettings(pi);
       const commandPrefix = settings?.shellCommandPrefix;
@@ -360,7 +405,10 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
     promptSnippet: "List, inspect, or kill background bash tasks",
     parameters: bgManageParameters,
 
-    async execute(_toolCallId, params) {
+    async execute(_toolCallId, params): Promise<{
+      content: { type: "text"; text: string }[];
+      details: Record<string, unknown> | BgTaskSummary;
+    }> {
       if (params.action === "list") {
         const tasks = manager.list();
         return {
@@ -423,7 +471,7 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
 
   // Also allow backgrounding interactive user `!cmd` / `!!cmd` runs with Ctrl+B.
   pi.on("user_bash", (event, ctx) => {
-    activeCtx = ctx;
+    attachUI(ctx);
     const operations: BashOperations = {
       exec: async (command, cwd, execOptions) => {
         try {
@@ -462,7 +510,8 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
   });
 
   pi.registerCommand("bg", {
-    description: "Manage background bash tasks: /bg [list | detach | kill <id|all>]",
+    description:
+      "Inspect, follow, or manage background bash tasks: /bg [view <id> | list | detach | kill <id|all>]",
     getArgumentCompletions: (prefix) => {
       const trimmed = prefix.trimStart();
       if (trimmed.startsWith("kill ")) {
@@ -479,16 +528,85 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
           .map((c) => ({ value: `kill ${c}`, label: c }));
         return items.length > 0 ? items : null;
       }
-      const subs = ["list", "detach", "kill"].filter((s) => s.startsWith(trimmed));
+      const viewMatch = /^(view|open|follow)\s+(.*)$/.exec(trimmed);
+      if (viewMatch) {
+        const verb = viewMatch[1]!;
+        const idPrefix = viewMatch[2]!;
+        const tasks = manager.list().sort((a, b) => {
+          if (a.status === "running" && b.status !== "running") return -1;
+          if (a.status !== "running" && b.status === "running") return 1;
+          return b.startedAt - a.startedAt;
+        });
+        const items = tasks
+          .filter((t) => t.id.startsWith(idPrefix))
+          .map((t) => ({
+            value: `${verb} ${t.id}`,
+            label: `${t.id} (${t.status}) ${t.command.replace(/\s+/g, " ").slice(0, 40)}`,
+          }));
+        return items.length > 0 ? items : null;
+      }
+      const subs = ["view", "list", "detach", "kill"].filter((s) => s.startsWith(trimmed));
       return subs.length > 0 ? subs.map((s) => ({ value: s, label: s })) : null;
     },
     handler: async (args, ctx) => {
-      activeCtx = ctx;
+      attachUI(ctx);
       const parts = args.trim().split(/\s+/).filter(Boolean);
-      const sub = parts[0]?.toLowerCase() ?? "list";
+      const sub = parts[0]?.toLowerCase();
+
+      if (!sub) {
+        const tasks = manager.list();
+        if (tasks.length === 0) {
+          ctx.ui.notify("No background bash tasks.", "info");
+          return;
+        }
+        if (
+          ctx.hasUI &&
+          ctx.mode !== "rpc" &&
+          typeof ctx.ui.select === "function" &&
+          typeof ctx.ui.custom === "function"
+        ) {
+          const ordered = [...tasks].sort((a, b) => {
+            if (a.status === "running" && b.status !== "running") return -1;
+            if (a.status !== "running" && b.status === "running") return 1;
+            return b.startedAt - a.startedAt;
+          });
+          const options = ordered.map((t) => formatPickerOption(t));
+          const choice = await ctx.ui.select("Background bash tasks — select to follow", options);
+          if (!choice) return;
+          const idx = options.indexOf(choice);
+          const picked = idx >= 0 ? ordered[idx] : undefined;
+          if (picked) {
+            await fleet.openViewer(picked.id, ctx.ui as any);
+          }
+          return;
+        }
+        ctx.ui.notify(formatTaskList(tasks), "info");
+        return;
+      }
 
       if (sub === "list") {
         ctx.ui.notify(formatTaskList(manager.list()), "info");
+        return;
+      }
+
+      if (sub === "view" || sub === "open" || sub === "follow") {
+        let target = parts[1];
+        if (!target) {
+          const tasks = manager.list();
+          const running = tasks.filter((t) => t.status === "running");
+          if (running.length === 1) {
+            target = running[0]!.id;
+          } else if (tasks.length === 1) {
+            target = tasks[0]!.id;
+          } else if (tasks.length === 0) {
+            ctx.ui.notify("No background bash tasks.", "info");
+            return;
+          } else {
+            ctx.ui.notify("Usage: /bg view <id> (or run /bg to pick interactively)", "warning");
+            return;
+          }
+        }
+        await fleet.openViewer(target, ctx.ui as any);
         return;
       }
 
@@ -529,17 +647,110 @@ export default function bgBashExtension(pi: ExtensionAPI, options: BgBashExtensi
         return;
       }
 
-      ctx.ui.notify("Usage: /bg [list | detach | kill <id|all>]", "warning");
+      ctx.ui.notify("Usage: /bg [view <id> | list | detach | kill <id|all>]", "warning");
     },
   });
 }
 
-function safeGetSettings(pi: ExtensionAPI): { shellPath?: string; shellCommandPrefix?: string } | undefined {
+function safeGetSettings(
+  pi: ExtensionAPI,
+): { shellPath?: string; shellCommandPrefix?: string; fullscreenScrollbar?: string } | undefined {
   try {
-    return typeof pi.getSettings === "function" ? pi.getSettings() : undefined;
+    return typeof pi.getSettings === "function" ? (pi.getSettings() as any) : undefined;
   } catch {
     return undefined;
   }
+}
+
+function getFullscreenScrollbar(pi: ExtensionAPI): ScrollViewScrollbar {
+  const mode = safeGetSettings(pi)?.fullscreenScrollbar;
+  return mode === "always" || mode === "hidden" ? mode : "auto";
+}
+
+function formatPickerOption(task: BgTaskSummary): string {
+  const icon =
+    task.status === "running"
+      ? "●"
+      : task.status === "completed"
+        ? "✓"
+        : task.status === "killed"
+          ? "■"
+          : "✗";
+  const elapsed = formatElapsedCompact((task.endedAt ?? Date.now()) - task.startedAt);
+  const state =
+    task.status === "running"
+      ? `running · ${elapsed} · ${task.totalLines} lines`
+      : task.status === "completed" || task.status === "failed"
+        ? `exit ${task.exitCode ?? "?"} · ${elapsed}`
+        : `${task.status} · ${elapsed}`;
+  const cmd = task.command.replace(/\s+/g, " ").trim();
+  const cmdDisplay = cmd.length > 60 ? `${cmd.slice(0, 59)}…` : cmd;
+  return `${icon} ${task.id}  ${cmdDisplay}  (${state})`;
+}
+
+export function renderCompletionCard(
+  done: BgTaskCompletion,
+  expanded: boolean,
+  theme: { fg(color: string, text: string): string; bold?(text: string): string },
+): string {
+  const isError =
+    done.status === "failed" || done.status === "timed_out" || done.status === "error";
+  const icon =
+    done.status === "completed"
+      ? theme.fg("success", "✓")
+      : done.status === "killed"
+        ? theme.fg("dim", "■")
+        : theme.fg("error", "✗");
+
+  const outcome =
+    done.status === "timed_out"
+      ? "timed out"
+      : done.status === "error"
+        ? `error: ${done.error ?? "unknown"}`
+        : done.status === "killed"
+          ? "killed"
+          : `exit ${done.exitCode ?? "?"}`;
+
+  const bold = (s: string) => (typeof theme.bold === "function" ? theme.bold(s) : s);
+  const cmd = done.command.replace(/\s+/g, " ").trim();
+  const cmdDisplay = cmd.length > 80 ? `${cmd.slice(0, 79)}…` : cmd;
+
+  const stats: string[] = [outcome, `${done.wallTimeSeconds}s`];
+  if (done.totalLines > 0) {
+    stats.push(`${done.totalLines} line${done.totalLines === 1 ? "" : "s"} (${formatBytes(done.totalBytes)})`);
+  }
+
+  const lines: string[] = [
+    `${icon} ${bold(done.id)}  ${theme.fg("muted", cmdDisplay)} ${theme.fg("dim", "·")} ${theme.fg(isError ? "error" : "dim", stats.join(" · "))}`,
+  ];
+
+  const outputLines = sanitizeOutputLines(done.output);
+  if (expanded) {
+    if (outputLines.length === 0) {
+      lines.push(`  ${theme.fg("dim", "(no output)")}`);
+    } else {
+      const MAX_EXPANDED = 40;
+      const shown = outputLines.slice(-MAX_EXPANDED);
+      if (outputLines.length > MAX_EXPANDED) {
+        lines.push(
+          `  ${theme.fg("dim", `… (${outputLines.length - MAX_EXPANDED} earlier lines omitted)`)}`,
+        );
+      }
+      for (const l of shown) {
+        lines.push(`  ${l}`);
+      }
+    }
+  } else {
+    const preview = done.lastLine || (outputLines.length > 0 ? outputLines[outputLines.length - 1]! : "(no output)");
+    const clamped = preview.length > 100 ? `${preview.slice(0, 99)}…` : preview;
+    lines.push(`  ${theme.fg("dim", `⎿  ${clamped}`)}`);
+  }
+
+  if (done.logPath) {
+    lines.push(`  ${theme.fg("muted", `log: ${done.logPath}`)}`);
+  }
+
+  return lines.join("\n");
 }
 
 function buildSessionEnv(ctx: ExtensionContext | undefined): NodeJS.ProcessEnv {
